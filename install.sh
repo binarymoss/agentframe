@@ -48,8 +48,53 @@ if command -v nix >/dev/null; then
 fi
 
 node_ready() {
-  node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)' 2>/dev/null
+  "${1:-node}" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 18) ? 0 : 1)' 2>/dev/null
 }
+
+managed_node="$HOME/.local/share/agentframe/node"
+use_managed_node=false
+if ! node_ready; then
+  use_managed_node=true
+  if node_ready "$managed_node/bin/node"; then
+    export PATH="$managed_node/bin:$PATH"
+  fi
+fi
+
+install_node() (
+  local arch version archive temp_dir
+  case "$(uname -m)" in
+    x86_64) arch=x64 ;;
+    aarch64|arm64) arch=arm64 ;;
+    *)
+      printf 'Automatic Node.js installation supports Linux x64 and arm64. Install Node.js 22.18.0 or newer separately.\n' >&2
+      exit 1
+      ;;
+  esac
+  mkdir -p -- "$(dirname -- "$managed_node")"
+  temp_dir=$(mktemp -d "$(dirname -- "$managed_node")/.node.XXXXXXXX")
+  trap 'rm -r -- "$temp_dir"' EXIT
+  curl -fsSL https://nodejs.org/dist/index.tab -o "$temp_dir/index.tab"
+  version=$(awk '$1 ~ /^v26\./ { print $1; exit }' "$temp_dir/index.tab")
+  if [[ ! "$version" =~ ^v26\.[0-9]+\.[0-9]+$ ]]; then
+    printf 'Could not resolve the latest Node.js 26 release.\n' >&2
+    exit 1
+  fi
+  archive="node-$version-linux-$arch.tar.gz"
+  curl -fsSL "https://nodejs.org/dist/$version/$archive" -o "$temp_dir/$archive"
+  curl -fsSL "https://nodejs.org/dist/$version/SHASUMS256.txt" -o "$temp_dir/SHASUMS256.txt"
+  (
+    cd -- "$temp_dir"
+    awk -v file="$archive" '$2 == file { print; found=1 } END { if (!found) exit 1 }' SHASUMS256.txt > checksum
+    sha256sum -c checksum
+  )
+  tar -xzf "$temp_dir/$archive" -C "$temp_dir"
+  node_ready "$temp_dir/node-$version-linux-$arch/bin/node"
+  if [[ -e "$managed_node" || -L "$managed_node" ]]; then
+    printf 'Cannot replace an unusable Node.js installation at %s. Move it aside and rerun this script.\n' "$managed_node" >&2
+    exit 1
+  fi
+  mv -- "$temp_dir/node-$version-linux-$arch" "$managed_node"
+)
 
 ffmpeg_ready() {
   command -v ffprobe >/dev/null &&
@@ -67,7 +112,7 @@ find_browser() {
 }
 
 install_system_dependencies() {
-  local node_package=nodejs npm_package=npm browser_package=chromium pnpm_package=
+  local npm_package=npm browser_package=chromium pnpm_package=
   local -a manager elevate=() packages=()
 
   if command -v apt-get >/dev/null; then
@@ -82,11 +127,9 @@ install_system_dependencies() {
     fi
   elif command -v dnf >/dev/null; then
     manager=(dnf install)
-    if dnf -q list --available nodejs24-bin >/dev/null 2>&1; then
-      node_package=nodejs24-bin
+    if dnf -q list --available nodejs24-npm >/dev/null 2>&1; then
       npm_package=nodejs24-npm
-    elif dnf -q list --available nodejs26-bin >/dev/null 2>&1; then
-      node_package=nodejs26-bin
+    elif dnf -q list --available nodejs26-npm >/dev/null 2>&1; then
       npm_package=nodejs26-npm
     fi
     if dnf -q list --available pnpm >/dev/null 2>&1; then
@@ -99,10 +142,15 @@ install_system_dependencies() {
     return 0
   fi
 
-  node_ready || packages+=("$node_package")
+  if ! node_ready; then
+    command -v curl >/dev/null || packages+=(curl ca-certificates)
+    command -v tar >/dev/null || packages+=(tar)
+    command -v gzip >/dev/null || packages+=(gzip)
+    command -v sha256sum >/dev/null || packages+=(coreutils)
+  fi
   ffmpeg_ready || packages+=(ffmpeg)
   find_browser >/dev/null || packages+=("$browser_package")
-  if ! command -v pnpm >/dev/null; then
+  if [[ "$use_managed_node" == false ]] && ! command -v pnpm >/dev/null; then
     if [[ -n "$pnpm_package" ]]; then
       packages+=("$pnpm_package")
     elif ! command -v npm >/dev/null; then
@@ -130,28 +178,44 @@ if ! node_ready || ! ffmpeg_ready || ! find_browser >/dev/null || ! command -v p
   install_system_dependencies
 fi
 if ! node_ready; then
-  printf 'Node.js 22.18.0 or newer is required. If your distro does not provide it, install it separately and rerun this script.\n' >&2
-  exit 1
+  install_node
+  export PATH="$managed_node/bin:$PATH"
 fi
 if ! ffmpeg_ready || ! find_browser >/dev/null; then
   printf 'Install FFmpeg with libvpx-vp9 and libopus, ffprobe, and Chromium with VP9 decoding, then rerun this script.\n' >&2
   exit 1
 fi
 
-pnpm_home="${PNPM_HOME:-$HOME/.local/share/pnpm}"
-pnpm_path="$pnpm_home/bin:$pnpm_home:$PATH"
-if command -v pnpm >/dev/null &&
-   mkdir -p -- "$pnpm_home/bin" &&
-   PNPM_HOME="$pnpm_home" PATH="$pnpm_path" pnpm add -g agentframe; then
-  export PATH="$pnpm_path"
-else
-  if ! command -v npm >/dev/null; then
-    printf 'pnpm could not install AgentFrame and npm is unavailable. Install npm or fix pnpm, then rerun this script.\n' >&2
-    exit 1
-  fi
-  printf 'Installing AgentFrame with npm.\n'
-  npm install --global --prefix "$HOME/.local" agentframe
+if [[ "$use_managed_node" == true ]]; then
+  npm_prefix="$HOME/.local/share/agentframe/npm"
+  npm install --global --prefix "$npm_prefix" agentframe
+  mkdir -p -- "$HOME/.local/bin"
+  launcher=$(mktemp "$HOME/.local/bin/.agentframe.XXXXXXXX")
+  trap 'rm -f -- "$launcher"' EXIT
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'export PATH=%q:"$PATH"\n' "$managed_node/bin"
+    printf 'exec %q %q "$@"\n' "$managed_node/bin/node" "$npm_prefix/lib/node_modules/agentframe/dist/cli.js"
+  } > "$launcher"
+  chmod +x "$launcher"
+  mv -fT -- "$launcher" "$HOME/.local/bin/agentframe"
   export PATH="$HOME/.local/bin:$PATH"
+else
+  pnpm_home="${PNPM_HOME:-$HOME/.local/share/pnpm}"
+  pnpm_path="$pnpm_home/bin:$pnpm_home:$PATH"
+  if command -v pnpm >/dev/null &&
+     mkdir -p -- "$pnpm_home/bin" &&
+     PNPM_HOME="$pnpm_home" PATH="$pnpm_path" pnpm add -g agentframe; then
+    export PATH="$pnpm_path"
+  else
+    if ! command -v npm >/dev/null; then
+      printf 'pnpm could not install AgentFrame and npm is unavailable. Install npm or fix pnpm, then rerun this script.\n' >&2
+      exit 1
+    fi
+    printf 'Installing AgentFrame with npm.\n'
+    npm install --global --prefix "$HOME/.local" agentframe
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
 fi
 if ! cli_path=$(command -v agentframe); then
   printf 'AgentFrame was installed but its executable was not found on PATH.\n' >&2
