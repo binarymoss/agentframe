@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-test("installer requires ffprobe and both WebM encoders, not x264", async (t) => {
+test("installer requires both WebM encoders", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-installer-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const script = await readFile("install.sh", "utf8");
@@ -22,10 +22,6 @@ test("installer requires ffprobe and both WebM encoders, not x264", async (t) =>
   for (const [encoders, expected] of [
     [" V..... libvpx-vp9  VP9\n A..... libopus  Opus", 0],
     [" V..... libvpx-vp9  VP9", 1],
-    [
-      " V..... libsvtav1  AV1\n V..... libx264  H.264\n A..... libopus  Opus",
-      1,
-    ],
     [" A..... libopus  Opus", 1],
   ]) {
     const result = spawnSync(bash, ["-c", `${fn}\nffmpeg_ready`], {

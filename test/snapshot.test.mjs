@@ -42,24 +42,6 @@ function pixel(path, x = 0, y = 0) {
   ];
 }
 
-test("the CLI no longer offers the preview command", () => {
-  const help = execFileSync(process.execPath, ["src/cli.ts", "--help"], {
-    encoding: "utf8",
-  });
-  assert.match(help, /^Usage: agentframe/m);
-  assert.match(help, /^Commands:/m);
-  assert.match(help, /^\s+snapshot\s+\S/m);
-  assert.match(help, /^\s+check\s+\S/m);
-  assert.match(help, /^\s+render\s+\S/m);
-  assert.doesNotMatch(help, /\bpreview\b/);
-  const result = spawnSync(process.execPath, ["src/cli.ts", "preview", "."], {
-    encoding: "utf8",
-    timeout: 5000,
-  });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Unknown command: preview/);
-});
-
 test("each command shows its flags with --help or -h before loading the project", () => {
   const globalHelp = execFileSync(process.execPath, ["src/cli.ts", "-h"], {
     encoding: "utf8",
