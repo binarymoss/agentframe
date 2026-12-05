@@ -183,7 +183,7 @@ test("captures a standalone async animation and crops a selector without reflow"
   assert.equal((await readFile(rectangle)).readUInt32BE(16), 10);
 });
 
-test("decodes H.264 and seeks a sped-up clip forward and backward", async (t) => {
+test("decodes VP9 and seeks a sped-up clip forward and backward", async (t) => {
   const dir = await fixture(t);
   execFileSync("ffmpeg", [
     "-v",
@@ -199,10 +199,10 @@ test("decodes H.264 and seeks a sped-up clip forward and backward", async (t) =>
     "-filter_complex",
     "concat=n=2:v=1:a=0",
     "-c:v",
-    "libx264",
+    "libvpx-vp9",
     "-pix_fmt",
     "yuv420p",
-    join(dir, "clip.mp4"),
+    join(dir, "clip.webm"),
   ]);
   await writeFile(
     join(dir, "timeline.json"),
@@ -214,7 +214,7 @@ test("decodes H.264 and seeks a sped-up clip forward and backward", async (t) =>
         {
           id: "__proto__",
           kind: "video",
-          src: "clip.mp4",
+          src: "clip.webm",
           start: 0,
           duration: 1,
           speed: 2,

@@ -34,7 +34,7 @@ test("range export uses the full frame grid and includes generated audio", async
     };
     </script>`,
   );
-  const output = join(dir, "out.mp4");
+  const output = join(dir, "out.webm");
   execFileSync(process.execPath, [
     "src/cli.ts",
     "render",
@@ -44,6 +44,30 @@ test("range export uses the full frame grid and includes generated audio", async
     "-o",
     output,
   ]);
+  const probe = JSON.parse(
+    execFileSync(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "stream=codec_name,codec_type:format=format_name",
+        "-of",
+        "json",
+        output,
+      ],
+      { encoding: "utf8" },
+    ),
+  );
+  assert.equal(
+    probe.streams.find((stream) => stream.codec_type === "video").codec_name,
+    "vp9",
+  );
+  assert.equal(
+    probe.streams.find((stream) => stream.codec_type === "audio").codec_name,
+    "opus",
+  );
+  assert.ok(probe.format.format_name.split(",").includes("webm"));
   const video = execFileSync("ffmpeg", [
     "-v",
     "error",
@@ -59,7 +83,7 @@ test("range export uses the full frame grid and includes generated audio", async
   ]);
   assert.equal(video.length, 5 * 3);
   assert.ok(video[2] > 200);
-  const full = join(dir, "full.mp4");
+  const full = join(dir, "full.webm");
   execFileSync(process.execPath, ["src/cli.ts", "render", dir, "-o", full]);
   const decodeAudio = (path) =>
     execFileSync("ffmpeg", [
@@ -103,7 +127,7 @@ test("two render workers preserve frame order and the last frame of an odd-lengt
     </script>`,
   );
   const launch = t.mock.method(chromium, "launch");
-  const output = join(dir, "out.mp4");
+  const output = join(dir, "out.webm");
   await render(await loadProject(dir), output, { start: 0.2, end: 12.3 });
   assert.equal(launch.mock.callCount(), 2);
   const pixels = execFileSync("ffmpeg", [
@@ -133,7 +157,7 @@ test("two render workers preserve frame order and the last frame of an odd-lengt
 test("a failed parallel capture closes both browsers and preserves the target", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const output = join(dir, "existing.mp4");
+  const output = join(dir, "existing.webm");
   await writeFile(output, "original");
   await writeFile(
     join(dir, "index.html"),
@@ -155,7 +179,10 @@ test("a failed parallel capture closes both browsers and preserves the target", 
   assert.equal(browsers.length, 2);
   assert.ok(browsers.every((browser) => !browser.isConnected()));
   assert.equal(await readFile(output, "utf8"), "original");
-  assert.deepEqual((await readdir(dir)).sort(), ["existing.mp4", "index.html"]);
+  assert.deepEqual((await readdir(dir)).sort(), [
+    "existing.webm",
+    "index.html",
+  ]);
 });
 
 test("a long render with generated audio uses the same page for audio and frames", async (t) => {
@@ -174,11 +201,11 @@ test("a long render with generated audio uses the same page for audio and frames
     </script>`,
   );
   const launch = t.mock.method(chromium, "launch");
-  await render(await loadProject(dir), join(dir, "out.mp4"));
+  await render(await loadProject(dir), join(dir, "out.webm"));
   assert.equal(launch.mock.callCount(), 1);
 });
 
-test("uses timeline dimensions before loading HTML and in the exported MP4", async (t) => {
+test("uses timeline dimensions before loading HTML and in the exported WebM", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(
@@ -201,7 +228,7 @@ test("uses timeline dimensions before loading HTML and in the exported MP4", asy
     };
   </script>`,
   );
-  const output = join(dir, "out.mp4");
+  const output = join(dir, "out.webm");
   execFileSync(process.execPath, ["src/cli.ts", "render", dir, "-o", output]);
   const size = execFileSync(
     "ffprobe",
@@ -225,8 +252,8 @@ test("an HTML range captures both sides of a video cut", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const [name, color] of [
-    ["red.mp4", "red"],
-    ["blue.mp4", "blue"],
+    ["red.webm", "red"],
+    ["blue.webm", "blue"],
   ]) {
     execFileSync("ffmpeg", [
       "-v",
@@ -236,7 +263,7 @@ test("an HTML range captures both sides of a video cut", async (t) => {
       "-i",
       `color=${color}:s=64x64:r=10:d=1`,
       "-c:v",
-      "libx264",
+      "libvpx-vp9",
       join(dir, name),
     ]);
   }
@@ -247,7 +274,7 @@ test("an HTML range captures both sides of a video cut", async (t) => {
       height: 64,
       fps: 10,
       duration: 2,
-      clips: ["red.mp4", "blue.mp4"].map((src, start) => ({
+      clips: ["red.webm", "blue.webm"].map((src, start) => ({
         id: src,
         kind: "video",
         src,
@@ -260,9 +287,9 @@ test("an HTML range captures both sides of a video cut", async (t) => {
     join(dir, "index.html"),
     `
     <!doctype html><style>body {margin:0} video {position:absolute;inset:0}</style>
-    <video data-clip="red.mp4"></video><video data-clip="blue.mp4"></video>`,
+    <video data-clip="red.webm"></video><video data-clip="blue.webm"></video>`,
   );
-  const output = join(dir, "out.mp4");
+  const output = join(dir, "out.webm");
   execFileSync(
     process.execPath,
     ["src/cli.ts", "render", dir, "--range", "0.9,1.1", "-o", output],
@@ -289,7 +316,7 @@ test("an HTML range captures both sides of a video cut", async (t) => {
 test("render reports uncaught page errors instead of replacing the target", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const output = join(dir, "existing.mp4");
+  const output = join(dir, "existing.webm");
   await writeFile(output, "original");
   for (const script of [
     `window.seek = () => {}; throw new Error('uncaught frame error');`,
@@ -320,7 +347,7 @@ test("render reports uncaught page errors instead of replacing the target", asyn
 test("a failed capture leaves the existing target and removes the temporary export", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const output = join(dir, "existing.mp4");
+  const output = join(dir, "existing.webm");
   await writeFile(output, "original");
   await writeFile(
     join(dir, "index.html"),
@@ -341,7 +368,10 @@ test("a failed capture leaves the existing target and removes the temporary expo
   assert.equal(result.status, 1);
   assert.match(result.stderr, /failed frame/);
   assert.equal(await readFile(output, "utf8"), "original");
-  assert.deepEqual((await readdir(dir)).sort(), ["existing.mp4", "index.html"]);
+  assert.deepEqual((await readdir(dir)).sort(), [
+    "existing.webm",
+    "index.html",
+  ]);
 });
 
 test("render streams PNG frames to FFmpeg and preserves the target if the encoder exits early", async (t) => {
@@ -383,7 +413,7 @@ exec ffmpeg "$@"
     PATH: `${dir}:${process.env.PATH}`,
     TEST_ORIGINAL_PATH: process.env.PATH,
   };
-  const output = join(dir, "out.mp4");
+  const output = join(dir, "out.webm");
   const args = ["src/cli.ts", "render", dir, "-o", output];
   execFileSync(process.execPath, args, { env, timeout: 15000 });
   const original = await readFile(output);
@@ -398,6 +428,6 @@ exec ffmpeg "$@"
   assert.deepEqual((await readdir(dir)).sort(), [
     "ffmpeg",
     "index.html",
-    "out.mp4",
+    "out.webm",
   ]);
 });

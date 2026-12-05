@@ -106,7 +106,7 @@ export async function render(
         }
       }
     }
-    const output = join(root, "out.mp4");
+    const output = join(root, "out.webm");
     const audioStart = Math.round((first / fps) * 48000);
     const audioEnd = Math.round((stop / fps) * 48000);
     await runFfmpeg(
@@ -124,13 +124,21 @@ export async function render(
         "-af",
         `atrim=start_sample=${audioStart}:end_sample=${audioEnd},asetpts=PTS-STARTPTS,apad=whole_len=${audioEnd - audioStart}`,
         "-c:v",
-        "libx264",
+        "libvpx-vp9",
+        "-deadline",
+        "good",
+        "-cpu-used",
+        "4",
+        "-row-mt",
+        "1",
+        "-b:v",
+        "0",
+        "-crf",
+        "32",
         "-pix_fmt",
         "yuv420p",
         "-c:a",
-        "aac",
-        "-movflags",
-        "+faststart",
+        "libopus",
         output,
       ],
       frames(),

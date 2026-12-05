@@ -37,29 +37,32 @@
             biome lint .
             touch "$out"
           '';
-      tests = nodejs: (agentframe.override { inherit nodejs; }).overrideAttrs (old: {
-        pname = "agentframe-tests-node-${nodejs.version}";
-        src = pkgs.lib.fileset.toSource {
-          root = ./.;
-          fileset = pkgs.lib.fileset.unions [
-            ./src
-            ./test
-            ./package.json
-            ./pnpm-lock.yaml
-            ./tsconfig.json
-          ];
-        };
-        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.ffmpeg ];
-        AGENTFRAME_BROWSER_PATH = browser;
-        doCheck = true;
-        checkPhase = ''
-          runHook preCheck
-          ${nodejs}/bin/node node_modules/typescript/bin/tsc --noEmit
-          ${nodejs}/bin/node --test --test-concurrency=1
-          runHook postCheck
-        '';
-        installPhase = "touch \"$out\"";
-      });
+      tests =
+        nodejs:
+        (agentframe.override { inherit nodejs; }).overrideAttrs (old: {
+          pname = "agentframe-tests-node-${nodejs.version}";
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./src
+              ./test
+              ./install.sh
+              ./package.json
+              ./pnpm-lock.yaml
+              ./tsconfig.json
+            ];
+          };
+          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.ffmpeg ];
+          AGENTFRAME_BROWSER_PATH = browser;
+          doCheck = true;
+          checkPhase = ''
+            runHook preCheck
+            ${nodejs}/bin/node node_modules/typescript/bin/tsc --noEmit
+            ${nodejs}/bin/node --test --test-concurrency=1
+            runHook postCheck
+          '';
+          installPhase = "touch \"$out\"";
+        });
     in
     {
       packages.${system} = {

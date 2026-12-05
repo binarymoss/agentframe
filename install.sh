@@ -53,7 +53,8 @@ node_ready() {
 
 ffmpeg_ready() {
   command -v ffprobe >/dev/null &&
-    ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '[[:space:]]libx264[[:space:]]' >/dev/null
+    ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '[[:space:]]libvpx-vp9[[:space:]]' >/dev/null &&
+    ffmpeg -hide_banner -encoders 2>/dev/null | grep -E '[[:space:]]libopus[[:space:]]' >/dev/null
 }
 
 find_browser() {
@@ -133,7 +134,7 @@ if ! node_ready; then
   exit 1
 fi
 if ! ffmpeg_ready || ! find_browser >/dev/null; then
-  printf 'Install FFmpeg with libx264 and ffprobe, and Chromium with H.264 decoding, then rerun this script.\n' >&2
+  printf 'Install FFmpeg with libvpx-vp9 and libopus, ffprobe, and Chromium with VP9 decoding, then rerun this script.\n' >&2
   exit 1
 fi
 

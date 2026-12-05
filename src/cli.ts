@@ -16,7 +16,7 @@ Render HTML motion graphics. Projects require index.html.
 Commands:
   check     Check a project for errors
   snapshot  Capture frames as PNG images
-  render    Export a project to MP4
+  render    Export a project to WebM
 
 Options:
   -h, --help  Show this help
@@ -39,14 +39,14 @@ Options:
   -h, --help                      Show this help
 
 Example: agentframe snapshot . --at 0.5,1.2 --sheet`,
-  render: `Usage: agentframe render [dir] -o <file.mp4> [options]
+  render: `Usage: agentframe render [dir] -o <file.webm> [options]
 
 Options:
-  -o, --output <file.mp4>  Output path (required)
+  -o, --output <file.webm>  Output path (required)
       --range <start,end>  Export a range in project seconds
   -h, --help               Show this help
 
-Example: agentframe render . --range 0.5,2.5 -o review.mp4`,
+Example: agentframe render . --range 0.5,2.5 -o review.webm`,
 };
 
 async function main() {

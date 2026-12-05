@@ -1,8 +1,8 @@
 ---
 
 name: agentframe
-description: Use when making motion graphics, animated titles, or overlays in HTML, CSS, and JavaScript with AgentFrame, or when checking, inspecting, or exporting an AgentFrame composition to MP4.
-compatibility: Requires the AgentFrame CLI, Node.js 22.18.0 or newer, FFmpeg, FFprobe, and Chromium with H.264 decoding.
+description: Use when making motion graphics, animated titles, or overlays in HTML, CSS, and JavaScript with AgentFrame, or when checking, inspecting, or exporting an AgentFrame composition to WebM.
+compatibility: Requires the AgentFrame CLI, Node.js 22.18.0 or newer, FFmpeg with libvpx-vp9 and libopus, FFprobe, and Chromium with VP9 decoding.
 ---
 
 # AgentFrame
@@ -19,7 +19,7 @@ Run these from the composition folder. Adjust the example times to fit the proje
 
 1. Run `agentframe check . --json`. Fix the reported findings before exporting. `check` samples frames and tests generated audio; it does not render every frame.
 2. Run `agentframe snapshot . --at 0.5,1.2 --sheet -o shots`. Inspect `shots/contact-sheet.png`, then open individual PNGs as needed. Include the frame before and the frame at a cut to check both sides. For detail, use `--zoom '.card'` if the selector exists, or `--zoom x,y,w,h` in output pixels.
-3. To review motion or sound at an edit, run `agentframe render . --range 0.5,2.5 -o review.mp4`. The range uses project time. Export the full video with `agentframe render . -o final.mp4` once the checks pass.
+3. To review motion or sound at an edit, run `agentframe render . --range 0.5,2.5 -o review.webm`. The range uses project time. Export the full video with `agentframe render . -o final.webm` once the checks pass.
 
 ## Standalone composition
 

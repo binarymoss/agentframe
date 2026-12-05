@@ -23,7 +23,7 @@
 curl -fsSL https://raw.githubusercontent.com/binarymoss/agentframe/main/install.sh | bash
 ```
 
-The script installs AgentFrame and any missing dependencies: Node.js 22.18.0 or newer, FFmpeg, FFprobe, and Chromium.
+The script installs AgentFrame and any missing dependencies: Node.js 22.18.0 or newer, FFmpeg with libvpx-vp9 and libopus, FFprobe, and Chromium with VP9 decoding. Exports use VP9 and Opus in WebM.
 
 To use a specific browser, set `AGENTFRAME_BROWSER_PATH` to its executable path.
 

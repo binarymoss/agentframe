@@ -1,9 +1,43 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+
+test("installer requires ffprobe and both WebM encoders, not x264", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "agentframe-installer-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const script = await readFile("install.sh", "utf8");
+  const fn = script.match(/ffmpeg_ready\(\) \{[\s\S]*?\n\}/)[0];
+  const bash = execFileSync("bash", ["-c", 'printf "%s" "$BASH"'], {
+    encoding: "utf8",
+  });
+  await writeFile(join(dir, "ffprobe"), `#!${bash}\nexit 0\n`, { mode: 0o755 });
+  await writeFile(
+    join(dir, "ffmpeg"),
+    `#!${bash}\nprintf '%s\\n' "$ENCODERS"\n`,
+    { mode: 0o755 },
+  );
+  for (const [encoders, expected] of [
+    [" V..... libvpx-vp9  VP9\n A..... libopus  Opus", 0],
+    [" V..... libvpx-vp9  VP9", 1],
+    [
+      " V..... libsvtav1  AV1\n V..... libx264  H.264\n A..... libopus  Opus",
+      1,
+    ],
+    [" A..... libopus  Opus", 1],
+  ]) {
+    const result = spawnSync(bash, ["-c", `${fn}\nffmpeg_ready`], {
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        ENCODERS: encoders,
+      },
+    });
+    assert.equal(result.status, expected, encoders);
+  }
+});
 
 test("reports seek errors and speed-adjusted overruns, allowing exact EOF", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "agentframe-"));
@@ -78,9 +112,9 @@ test("reports an overrun of the audio stream in audible video", async (t) => {
     "-i",
     "sine=d=0.5",
     "-c:v",
-    "libx264",
+    "libvpx-vp9",
     "-c:a",
-    "aac",
+    "libopus",
     join(dir, "clip.mp4"),
   ]);
   const clip = { kind: "video", src: "clip.mp4", start: 0, duration: 1 };

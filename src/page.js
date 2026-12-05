@@ -18,7 +18,7 @@
 
   async function readyVideo(video) {
     if (video.error)
-      throw new Error(`Cannot decode ${video.src}; convert it to H.264 MP4`);
+      throw new Error(`Cannot decode ${video.src}; convert it to VP9 WebM`);
     if (video.readyState >= 2) return;
     await waitFor(video, "loadeddata");
   }
@@ -40,7 +40,7 @@
         () => {
           controller.abort();
           reject(
-            new Error(`Cannot decode ${video.src}; convert it to H.264 MP4`),
+            new Error(`Cannot decode ${video.src}; convert it to VP9 WebM`),
           );
         },
         options,
