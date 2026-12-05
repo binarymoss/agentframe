@@ -143,6 +143,13 @@ install_system_dependencies() {
   fi
 
   if ! node_ready; then
+    if command -v apt-get >/dev/null; then
+      if [[ "$(dpkg-query -W -f='${Status}' libatomic1 2>/dev/null)" != "install ok installed" ]]; then
+        packages+=(libatomic1)
+      fi
+    elif command -v dnf >/dev/null; then
+      rpm -q libatomic >/dev/null 2>&1 || packages+=(libatomic)
+    fi
     command -v curl >/dev/null || packages+=(curl ca-certificates)
     command -v tar >/dev/null || packages+=(tar)
     command -v gzip >/dev/null || packages+=(gzip)
